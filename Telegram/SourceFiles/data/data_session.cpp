@@ -3450,57 +3450,29 @@ void Session::processMessagesDeleted(
 	if (!list && !affected) {
 		return;
 	}
-
-	auto toDestroy = std::vector<not_null<HistoryItem*>>();
-	auto historiesToCheck = base::flat_set<not_null<History*>>();
-	for (const auto &messageId : data) {
-		const auto i = list ? list->find(messageId.v) : Messages::iterator();
-		if (list && i != list->end()) {
-			const auto history = i->second->history();
-			history->rememberDeletedMessage(messageId.v);
-			toDestroy.push_back(i->second);
-			historiesToCheck.emplace(history);
-		} else if (affected) {
+	if (list) {
+		for (const auto &messageId : data) {
+			const auto i = list->find(messageId.v);
+			if (i != list->end()) {
+				i->second->markDeleted();
+			} else if (affected) {
+				affected->unknownMessageDeleted(messageId.v);
+			}
+		}
+	} else {
+		for (const auto &messageId : data) {
 			affected->unknownMessageDeleted(messageId.v);
 		}
 	}
-	if (!toDestroy.empty()) {
-		notifyItemsAboutToBeDestroyed(toDestroy);
-		for (const auto &item : toDestroy) {
-			item->destroy();
-		}
-	}
-	for (const auto &history : historiesToCheck) {
-		if (!history->chatListMessageKnown()) {
-			history->requestChatListMessage();
-		}
-	}
 }
-
 void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
 	Tgw::ClearNonChannelStorage(_session, data);
-	auto toDestroy = std::vector<not_null<HistoryItem*>>();
-	auto historiesToCheck = base::flat_set<not_null<History*>>();
 	for (const auto &messageId : data) {
 		if (const auto item = nonChannelMessage(messageId.v)) {
-			const auto history = item->history();
-			toDestroy.push_back(item);
-			historiesToCheck.emplace(history);
-		}
-	}
-	if (!toDestroy.empty()) {
-		notifyItemsAboutToBeDestroyed(toDestroy);
-		for (const auto &item : toDestroy) {
-			item->destroy();
-		}
-	}
-	for (const auto &history : historiesToCheck) {
-		if (!history->chatListMessageKnown()) {
-			history->requestChatListMessage();
+			item->markDeleted();
 		}
 	}
 }
-
 void Session::removeDependencyMessage(not_null<HistoryItem*> item) {
 	const auto i = _dependentMessages.find(item);
 	if (i != end(_dependentMessages)) {
