@@ -781,7 +781,7 @@ bool ChannelData::canAddAdmins() const {
 }
 
 bool ChannelData::allowsForwarding() const {
-	return true;
+	return !(flags() & Flag::NoForwards);
 }
 
 bool ChannelData::canViewMembers() const {
