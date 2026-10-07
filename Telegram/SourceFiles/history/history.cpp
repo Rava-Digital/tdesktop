@@ -675,7 +675,8 @@ not_null<HistoryItem*> History::addNewMessage(
 		MessageFlags localFlags,
 		NewMessageType type) {
 	const auto newMessage = (type == NewMessageType::Unread);
-	if (newMessage && isMessageDeleted(id)) {
+	const auto deleted = newMessage && isMessageDeleted(id);
+	if (deleted) {
 		const auto &updates = session().updates();
 		LOG(("Deleted message re-added. "
 			"Peer ID: %1, Message ID: %2, Source: %3.")
@@ -694,6 +695,9 @@ not_null<HistoryItem*> History::addNewMessage(
 		localFlags,
 		detachExisting,
 		newMessage);
+	if (deleted) {
+		item->markDeleted();
+	}
 	if (type == NewMessageType::Existing || item->mainView()) {
 		return item;
 	}
