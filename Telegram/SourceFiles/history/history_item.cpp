@@ -2552,22 +2552,17 @@ void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
 			*edition.mtpMedia,
 			edition.isMediaUnread)
 		: PreparedServiceText();
-	if (!updatingSavedLocalEdit && !edition.isEditHide) {
-		const auto before = originalText();
-		if (!before.empty()) {
-			if (!Has<HistoryMessageEditHistory>()) {
-				AddComponents(HistoryMessageEditHistory::Bit());
-			}
-			auto &entries = Get<HistoryMessageEditHistory>()->entries;
-			if (entries.empty() || entries.back().text != before) {
-				entries.push_back({
-					.date = (edition.editDate != -1)
-						? edition.editDate
-						: base::unixtime::now(),
-					.text = before,
-				});
-			}
-		}
+	auto editBefore = TextWithEntities();
+	auto editStamp = TimeId(0);
+	if (!updatingSavedLocalEdit) {
+		editBefore = originalText();
+		const auto oldEdited = Get<HistoryMessageEdited>();
+		const auto oldDate = oldEdited ? oldEdited->date : TimeId(0);
+		editStamp = oldDate
+			? oldDate
+			: (edition.editDate != -1
+				? edition.editDate
+				: base::unixtime::now());
 	}
 	if (updatingSavedLocalEdit) {
 		Get<HistoryMessageSavedMediaData>()->text = std::move(updatedText);
@@ -2577,6 +2572,9 @@ void HistoryItem::applyEdition(HistoryMessageEdition &&edition) {
 	} else {
 		setText(std::move(updatedText));
 		addToSharedMediaIndex();
+	}
+	if (!updatingSavedLocalEdit) {
+		captureEditHistory(std::move(editBefore), editStamp);
 	}
 	if (!edition.useSameReplies) {
 		if (!edition.replies.isNull) {
@@ -2894,7 +2892,18 @@ void HistoryItem::applySentMessage(const MTPDmessage &data) {
 	const auto wasTypes = sharedMediaTypes();
 	const auto wasTopicRootId = topicRootId();
 	const auto wasSublistPeerId = sublistPeerId();
+	auto editBefore = TextWithEntities();
+	auto editStamp = TimeId(0);
+	if (const auto wasDate = data.vedit_date().value_or_empty()) {
+		editBefore = originalText();
+		const auto oldEdited = Get<HistoryMessageEdited>();
+		const auto oldDate = oldEdited ? oldEdited->date : TimeId(0);
+		editStamp = oldDate ? oldDate : wasDate;
+	}
 	updateSentContent(data);
+	if (editStamp) {
+		captureEditHistory(std::move(editBefore), editStamp);
+	}
 	updateReplyMarkup(HistoryMessageMarkupData(data.vreply_markup()));
 	updateForwardedInfo(data.vfwd_from());
 	changeViewsCount(data.vviews().value_or(-1));
@@ -4214,6 +4223,21 @@ MsgId HistoryItem::originalId() const {
 	return id;
 }
 
+void HistoryItem::captureEditHistory(TextWithEntities text, TimeId date) {
+	if (text.empty() || text == originalText()) {
+		return;
+	}
+	if (!Has<HistoryMessageEditHistory>()) {
+		AddComponents(HistoryMessageEditHistory::Bit());
+	}
+	auto &entries = Get<HistoryMessageEditHistory>()->entries;
+	if (entries.empty() || entries.back().text != text) {
+		entries.push_back({
+			.date = date ? date : base::unixtime::now(),
+			.text = std::move(text),
+		});
+	}
+}
 const TextWithEntities &HistoryItem::originalText() const {
 	static const auto kEmpty = TextWithEntities();
 	return isService() ? kEmpty : _text;

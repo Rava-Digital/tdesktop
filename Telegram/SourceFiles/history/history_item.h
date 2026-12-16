@@ -430,6 +430,7 @@ public:
 
 	void clearMediaAsExpired();
 	void markDeleted();
+	void captureEditHistory(TextWithEntities text, TimeId date);
 
 	void addToUnreadThings(HistoryUnreadThings::AddType type);
 	void destroyHistoryEntry();

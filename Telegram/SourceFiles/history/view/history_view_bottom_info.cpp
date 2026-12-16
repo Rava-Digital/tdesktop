@@ -218,7 +218,7 @@ TextState BottomInfo::textState(
 		const auto dateRect = QRect(
 			width() - withTicksWidth,
 			0,
-			textWidth,
+			withTicksWidth,
 			st::msgDateFont->height);
 		if (dateRect.contains(position)) {
 			result.link = editHistoryLink(view);
