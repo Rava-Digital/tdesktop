@@ -259,3 +259,27 @@ jobs:
           name: ${{ env.ARTIFACT_NAME }}
           path: Telegram-win64-portable.zip
           retention-days: 1
+      - name: Install Inno Setup.
+        if: (env.UPLOAD_ARTIFACT == 'true') || (github.ref == 'refs/heads/nightly')
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          "${env:ProgramFiles(x86)}\Inno Setup 6" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Package installer.
+        if: (env.UPLOAD_ARTIFACT == 'true') || (github.ref == 'refs/heads/nightly')
+        shell: pwsh
+        run: |
+          $versionFile = Get-Content "$env:TBUILD\$env:REPO_NAME\Telegram\build\version"
+          $version = (($versionFile | Where-Object { $_ -match '^AppVersionStrSmall\s' }) -split '\s+', 2)[1]
+          $beta = (($versionFile | Where-Object { $_ -match '^BetaChannel\s' }) -split '\s+', 2)[1]
+          $full = if ($beta -ne '0') { "$version.beta" } else { $version }
+          & ISCC.exe "/dMyAppVersion=$version" "/dMyAppVersionFull=$full" "/dReleasePath=$env:TBUILD\$env:REPO_NAME\out\Release" "/dMyBuildTarget=win" /dMyUnsignedSetup=1 "$env:TBUILD\$env:REPO_NAME\Telegram\build\setup.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Copy-Item "$env:TBUILD\$env:REPO_NAME\out\Release\tsetup*.exe" "$env:GITHUB_WORKSPACE\Telegram-setup.exe"
+      - uses: actions/upload-artifact@v7
+        name: Upload Windows installer.
+        if: (env.UPLOAD_ARTIFACT == 'true') || (github.ref == 'refs/heads/nightly')
+        with:
+          name: Telegram setup
+          path: Telegram-setup.exe
+          retention-days: 1
