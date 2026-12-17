@@ -122,6 +122,12 @@ jobs:
         with:
           tool-cache: false
 
+      - name: Enlarge Windows pagefile.
+        uses: al-cheb/configure-pagefile-action@v1.5
+        with:
+          minimum-size: 16GB
+          maximum-size: 32GB
+          disk-root: "C:"
       - name: Install VS 2026 Build Tools.
         if: matrix.arch == 'arm64'
         shell: pwsh
