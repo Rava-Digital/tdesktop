@@ -126,7 +126,7 @@ jobs:
         with:
           minimum-size: 16GB
           maximum-size: 32GB
-          disk-root: "D:"
+          disk-root: "C:"
       - name: Install VS 2026 Build Tools.
         if: matrix.arch == 'arm64'
         shell: pwsh
